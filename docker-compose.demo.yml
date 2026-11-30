@@ -1,0 +1,80 @@
+# DEMO DO AN: Nginx Reverse Proxy + TLS.  NHANH demo/vulnerable = CO TINH KHONG AN TOAN.
+#   Chi chay tren may ca nhan de quay demo tan cong. KHONG dua len Internet.
+#
+#   1. cp .env.example .env  (dien MYSQL_ROOT_PASSWORD)
+#   2. bash scripts/gen-certs.sh          (sinh chung chi cho lms.local)
+#   3. them "127.0.0.1 lms.local" vao C:\Windows\System32\drivers\etc\hosts
+#   4. docker compose -f docker-compose.demo.yml up -d --build
+#   5. mo http://lms.local
+# Doi chieu voi nhanh demo/secure bang:  git diff demo/vulnerable demo/secure
+
+name: lms-demo
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Thieu MYSQL_ROOT_PASSWORD trong file .env}"
+      MYSQL_DATABASE: HeThongHocOnline_Final
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "3307:3306"            # LO: MySQL mo thang ra host
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development     # LO: bat Swagger, CORS mo
+      PORT: "8080"
+      DATABASE_URL: "mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/HeThongHocOnline_Final"
+      JWT_SECRET: "${JWT_SECRET:-local-docker-dev-only-secret-khong-dung-cho-production}"
+      # LO: khong khai bao ALLOWED_ORIGINS (CORS chap nhan moi Origin) va TRUST_PROXY=false
+      # (sau Nginx moi request deu mang IP cua container proxy).
+      TRUST_PROXY: "false"
+      AI_PROVIDER: "${AI_PROVIDER:-Claude}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+    ports:
+      - "5050:8080"            # LO: backend mo thang, bo qua proxy
+    volumes:
+      - backend_uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: "http://lms.local"   # LO: API va ws:// di ban ro
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/demo.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+
+volumes:
+  mysql_data:
+  backend_uploads:

@@ -24,3 +24,6 @@ Thumbs.db
 
 # So tay van hanh rieng tu (IP VPS, tai khoan) - chi luu tren may
 *.private.md
+
+# Chung chi demo (mkcert/openssl) - sinh bang scripts/gen-certs.sh, KHONG commit
+nginx/certs/
