@@ -26,6 +26,8 @@ import { dotnetJsonReplacer } from './utils/dotnetCompat.js';
 // Thay cho phan cau hinh pipeline trong Program.cs ben .NET.
 export function createApp() {
   const app = express();
+  // Khong lo framework Express qua header X-Powered-By.
+  app.disable('x-powered-by');
 
   // Sau Caddy: tin 1 tang proxy de req.ip la IP that cua khach.
   if (config.trustProxy) app.set('trust proxy', 1);

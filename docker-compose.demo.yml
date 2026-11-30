@@ -1,11 +1,10 @@
-# DEMO DO AN: Nginx Reverse Proxy + TLS.  NHANH demo/vulnerable = CO TINH KHONG AN TOAN.
-#   Chi chay tren may ca nhan de quay demo tan cong. KHONG dua len Internet.
+# DEMO DO AN: Nginx Reverse Proxy + TLS.  NHANH demo/secure = Nginx + TLS 1.3 + HSTS, chi mo cong 80/443.
 #
 #   1. cp .env.example .env  (dien MYSQL_ROOT_PASSWORD)
 #   2. bash scripts/gen-certs.sh          (sinh chung chi cho lms.local)
 #   3. them "127.0.0.1 lms.local" vao C:\Windows\System32\drivers\etc\hosts
 #   4. docker compose -f docker-compose.demo.yml up -d --build
-#   5. mo http://lms.local
+#   5. mo http://lms.local (se tu chuyen sang https://lms.local)
 # Doi chieu voi nhanh demo/secure bang:  git diff demo/vulnerable demo/secure
 
 name: lms-demo
@@ -18,8 +17,7 @@ services:
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Thieu MYSQL_ROOT_PASSWORD trong file .env}"
       MYSQL_DATABASE: HeThongHocOnline_Final
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
-    ports:
-      - "3307:3306"            # LO: MySQL mo thang ra host
+    # Khong mo ports: MySQL chi nam trong mang noi bo Docker.
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
@@ -38,18 +36,16 @@ services:
       mysql:
         condition: service_healthy
     environment:
-      NODE_ENV: development     # LO: bat Swagger, CORS mo
+      NODE_ENV: production      # tat Swagger, bat buoc JWT_SECRET >= 32 ky tu
       PORT: "8080"
       DATABASE_URL: "mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/HeThongHocOnline_Final"
       JWT_SECRET: "${JWT_SECRET:-local-docker-dev-only-secret-khong-dung-cho-production}"
-      # LO: khong khai bao ALLOWED_ORIGINS (CORS chap nhan moi Origin) va TRUST_PROXY=false
-      # (sau Nginx moi request deu mang IP cua container proxy).
-      TRUST_PROXY: "false"
+      ALLOWED_ORIGINS: "https://lms.local"   # khoa CORS dung origin HTTPS
+      TRUST_PROXY: "true"                    # tin 1 tang Nginx de req.ip la IP that cua khach
       AI_PROVIDER: "${AI_PROVIDER:-Claude}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
-    ports:
-      - "5050:8080"            # LO: backend mo thang, bo qua proxy
+    # Khong mo ports: chi Nginx goi duoc backend qua mang noi bo.
     volumes:
       - backend_uploads:/app/uploads
 
@@ -57,7 +53,7 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_API_BASE_URL: "http://lms.local"   # LO: API va ws:// di ban ro
+        VITE_API_BASE_URL: "https://lms.local"  # API va wss:// qua cung 1 cua HTTPS
     restart: unless-stopped
     depends_on:
       - backend
