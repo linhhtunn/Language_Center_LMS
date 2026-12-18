@@ -27,3 +27,7 @@ Thumbs.db
 
 # Chung chi demo (mkcert/openssl) - sinh bang scripts/gen-certs.sh, KHONG commit
 nginx/certs/
+
+# Tai lieu bao cao/de cuong - chi luu tren may
+bao-cao/
+DE_CUONG_CHI_TIET_NGINX_TLS.md
